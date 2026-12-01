@@ -5,8 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <script src="assets/theme.js"></script>
 <title>Reporting Cockpit (iframe) - BillyCRM</title>
-<!-- Second copy of the agent, inside the iframe, like the osapiens Reporting Cockpit bundle -->
-<script src="assets/pendoSnippet.js"></script>
+<!-- Second copy of the agent, inside the iframe, like the osapiens Reporting Cockpit bundle.
+     Skipped in the lab's "auto" mode, where the shell's agent installs itself here via autoFrameInstall. -->
+<script>
+  (function () {
+    var agent;
+    try { agent = sessionStorage.getItem('iframe-lab-agent'); } catch (e) {}
+    if (agent !== 'auto') document.write('<script src="assets/pendoSnippet.js"><\/script>');
+  })();
+</script>
 <link rel="stylesheet" href="assets/styles.css">
 <link rel="stylesheet" href="assets/iframe-lab.css">
 </head>

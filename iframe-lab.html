@@ -7,17 +7,25 @@
 <title>Iframe lab - BillyCRM</title>
 <script>
   // Lab options come from the query string so a hard reload keeps them.
-  //   agent=both   -> Pendo loads in this shell AND in the iframe (osapiens setup)
+  //   agent=both   -> separate snippet in this shell AND in the iframe (osapiens setup)
   //   agent=iframe -> Pendo loads in the iframe only
+  //   agent=auto   -> snippet in this shell only, with autoFrameInstall + frameIdentitySync;
+  //                   the agent installs itself into the iframe
   //   boot=shell   -> iframe starts on its index, then routes to / and /dashboard (osapiens setup)
   //   boot=direct  -> iframe loads straight onto ?route=dashboard
   (function () {
     var p = new URLSearchParams(location.search);
+    var agent = p.get('agent');
     window.IFRAME_LAB = {
-      agent: p.get('agent') === 'iframe' ? 'iframe' : 'both',
+      agent: agent === 'iframe' || agent === 'auto' ? agent : 'both',
       boot: p.get('boot') === 'direct' ? 'direct' : 'shell'
     };
-    if (window.IFRAME_LAB.agent === 'both') {
+    // The iframe reads this before deciding whether to load its own snippet
+    try { sessionStorage.setItem('iframe-lab-agent', window.IFRAME_LAB.agent); } catch (e) {}
+    if (window.IFRAME_LAB.agent === 'auto') {
+      window.PENDO_INIT_EXTRA = { autoFrameInstall: true, frameIdentitySync: true };
+    }
+    if (window.IFRAME_LAB.agent !== 'iframe') {
       document.write('<script src="assets/pendoSnippet.js"><\/script>');
     }
   })();
@@ -68,8 +76,9 @@
     <div class="ifl-controls">
       <label>Agent
         <select class="filter-select" id="ifl-agent">
-          <option value="both">Shell + iframe (osapiens)</option>
+          <option value="both">Separate snippet in shell + iframe (osapiens)</option>
           <option value="iframe">Iframe only</option>
+          <option value="auto">Shell only + autoFrameInstall</option>
         </select>
       </label>
       <label>Iframe boot

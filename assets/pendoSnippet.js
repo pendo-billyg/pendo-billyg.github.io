@@ -37,7 +37,9 @@ try {
 const visitor = auth.visitor || {};
 const account = auth.account || {};
 
-pendo.initialize({
+// A page can set window.PENDO_INIT_EXTRA before loading this file to add
+// initialize options (e.g. the Iframe lab's autoFrameInstall mode).
+pendo.initialize(Object.assign({
     visitor: {
         id: visitor.id || '',
         email: visitor.email || '',
@@ -48,7 +50,7 @@ pendo.initialize({
         id: account.id || '',
         name: account.name || ''
     }
-});
+}, window.PENDO_INIT_EXTRA || {}));
 
 window.intercomSettings = {
     api_base: "https://api-iam.intercom.io",
