@@ -1,0 +1,158 @@
+/* ============================================================
+IFRAME LAB styles (shell page + embedded app)
+Uses the shared theme variables from styles.css
+============================================================ */
+
+/* ---------- shell ---------- */
+.ifl-note {
+  border: 1px solid var(--border-box);
+  border-radius: 8px;
+  padding: 12px 14px;
+  margin-bottom: 16px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+.ifl-note strong, .ifl-note code { color: var(--text-primary); }
+
+.ifl-controls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.ifl-controls label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-secondary);
+}
+/* the shared .filter-select has flex-basis 140px, which becomes its height in a column */
+.ifl-controls .filter-select { width: 100%; flex: none; }
+.ifl-input {
+  font: inherit;
+  font-size: 12px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  text-transform: none;
+  letter-spacing: normal;
+  padding: 7px 9px;
+  border-radius: 6px;
+  border: 1px solid var(--border-box);
+  background: var(--bg-box);
+  color: var(--text-primary);
+}
+
+.ifl-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.ifl-buttons button {
+  font: inherit;
+  font-size: 13px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  border: 1px solid var(--border-box);
+  background: var(--bg-box);
+  color: var(--text-primary);
+  cursor: pointer;
+}
+.ifl-buttons button:hover { background: var(--bg-box-hover); }
+.ifl-buttons button.primary { border-color: var(--sage); }
+
+.ifl-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.ifl-frame-card {
+  border: 1px solid var(--border-box);
+  border-radius: 8px;
+  background: var(--bg-box);
+  padding: 12px 14px;
+}
+.ifl-card-title { font-size: 13px; font-weight: 500; margin: 0 0 8px; }
+.ifl-status {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 12px;
+  margin: 0;
+  font-size: 12px;
+}
+.ifl-status dt { color: var(--text-secondary); }
+.ifl-status dd {
+  margin: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  overflow-wrap: anywhere;
+}
+
+.ifl-label {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-secondary);
+  margin: 16px 0 6px;
+}
+.ifl-iframe {
+  width: 100%;
+  height: 480px;
+  border: 2px dashed var(--sage);
+  border-radius: 8px;
+  background: var(--bg-page);
+}
+#ifl-log {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  line-height: 1.6;
+  white-space: pre;
+  overflow: auto;
+  max-height: 320px;
+  border: 1px solid var(--border-box);
+  border-radius: 8px;
+  padding: 12px;
+  background: var(--bg-box);
+  margin: 0;
+}
+
+/* ---------- embedded app (inside the iframe) ---------- */
+.ifl-app-body { margin: 0; min-height: 100vh; }
+.ifl-app-header {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-sidebar);
+}
+.ifl-app-brand { font-size: 14px; font-weight: 500; }
+.ifl-app-brand small { font-weight: 400; color: var(--text-secondary); }
+.ifl-app-tabs { display: flex; gap: 4px; }
+.ifl-app-tabs a {
+  font-size: 13px;
+  padding: 6px 12px;
+  border-radius: 6px;
+  color: var(--text-secondary);
+  text-decoration: none;
+}
+.ifl-app-tabs a:hover { background: var(--bg-surface); }
+.ifl-app-tabs a.active { background: var(--bg-surface-active); color: var(--text-primary); }
+.ifl-app-main { padding: 20px; }
+.ifl-app-loading { color: var(--text-secondary); font-size: 13px; }
+.ifl-app-title { font-size: 18px; font-weight: 500; margin: 0 0 16px; }
+.ifl-app-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.ifl-app-card, .ifl-app-panel {
+  border: 1px solid var(--border-box);
+  border-radius: 8px;
+  background: var(--bg-box);
+  padding: 12px 14px;
+  font-size: 13px;
+}
+.ifl-app-card span { display: block; color: var(--text-secondary); margin-bottom: 6px; }
+.ifl-app-card strong { font-size: 20px; font-weight: 500; }
+.ifl-app-panel p { margin: 4px 0; }
+.ifl-app-panel-title { font-weight: 500; }

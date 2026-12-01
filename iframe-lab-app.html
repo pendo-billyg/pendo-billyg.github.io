@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<script src="assets/theme.js"></script>
+<title>Reporting Cockpit (iframe) - BillyCRM</title>
+<!-- Second copy of the agent, inside the iframe, like the osapiens Reporting Cockpit bundle -->
+<script src="assets/pendoSnippet.js"></script>
+<link rel="stylesheet" href="assets/styles.css">
+<link rel="stylesheet" href="assets/iframe-lab.css">
+</head>
+<body data-page="iframe-lab-app" class="ifl-app-body">
+
+  <header class="ifl-app-header">
+    <span class="ifl-app-brand">Reporting Cockpit <small>(iframe app)</small></span>
+    <nav class="ifl-app-tabs" id="ifl-app-tabs">
+      <a href="?route=dashboard" data-route="dashboard">Dashboard</a>
+      <a href="?route=settings" data-route="settings">Settings</a>
+    </nav>
+  </header>
+
+  <main class="ifl-app-main" id="ifl-app-view">
+    <p class="ifl-app-loading">Loading app&hellip;</p>
+  </main>
+
+<script src="assets/iframe-lab-app.js"></script>
+</body>
+</html>
