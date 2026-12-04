@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<script src="assets/theme.js"></script>
+<title>Popover lab - BillyCRM</title>
+<script src="assets/pendoSnippet.js"></script>
+<link rel="stylesheet" href="assets/styles.css">
+<style>
+  /* Ticket 242039 repro: Angular 21 CDK dialog rendered in the browser top layer via popover="manual" */
+  .lab-panel { background: var(--bg-box); border: 1px solid var(--border-box); border-radius: 10px; padding: 14px 16px; margin-bottom: 16px; }
+  .lab-heading { margin: 0 0 10px; font-weight: 600; font-size: 14px; }
+  .lab-row { display: flex; gap: 18px; flex-wrap: wrap; align-items: center; font-size: 13px; margin-bottom: 8px; }
+  .lab-row label { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+  .lab-note { font-size: 12px; color: var(--text-secondary); margin: 6px 0 0; line-height: 1.5; }
+  .lab-note code, .pl-diag code { font-size: 12px; }
+  .pl-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 900px) { .pl-grid { grid-template-columns: 1fr; } }
+  .pl-diag { font-family: ui-monospace, Menlo, monospace; font-size: 12px; line-height: 1.7; }
+  .pl-diag .ok { color: #2e9e5b; } .pl-diag .bad { color: #d0453a; }
+
+  /* Page list of duplicate groups (the "MERGE" buttons from the customer's screenshot) */
+  .pl-list { border: 1px solid var(--border-box); border-radius: 10px; overflow: hidden; }
+  .pl-list-row { display: grid; grid-template-columns: 90px 1fr 120px 110px; gap: 12px; align-items: center; padding: 10px 14px; border-top: 1px solid var(--border-box); font-size: 13px; background: var(--bg-box); }
+  .pl-list-row:first-child { border-top: 0; font-weight: 600; color: var(--text-secondary); }
+  .merge-btn { justify-self: end; }
+
+  /* ---------- Angular CDK overlay (mimicked) ---------- */
+  app-duplicates-dialog, app-candidate-duplicate-details, mat-dialog-container { display: block; }
+  .cdk-global-scrollblock { overflow-y: scroll; position: fixed; width: 100%; }
+  .cdk-overlay-container { position: fixed; inset: 0; pointer-events: none; z-index: 1000; }
+  .cdk-overlay-container:empty { display: none; }
+  .cdk-global-overlay-wrapper { display: flex; justify-content: center; align-items: center; position: absolute; inset: 0; pointer-events: none; z-index: 1000; }
+
+  /* Popover host: Angular resets the UA popover styles exactly like this */
+  .cdk-overlay-popover { background: none; border: none; padding: 0; outline: 0; overflow: visible; position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; color: inherit; margin: 0; }
+  .cdk-overlay-popover:popover-open { display: flex; }
+
+  /* Native <dialog> mode */
+  dialog.pl-native-dialog { background: none; border: none; padding: 0; margin: 0; max-width: none; max-height: none; width: 100%; height: 100%; overflow: visible; color: inherit; }
+  dialog.pl-native-dialog[open] { display: flex; justify-content: center; align-items: center; }
+  dialog.pl-native-dialog::backdrop { background: rgba(0,0,0,.32); }
+
+  .cdk-overlay-backdrop { position: absolute; inset: 0; pointer-events: auto; transition: opacity .2s; }
+  .cdk-overlay-dark-backdrop { background: rgba(0,0,0,.32); }
+  .cdk-overlay-pane { position: static; pointer-events: auto; display: flex; max-width: 88vw; max-height: 88vh; z-index: 1000; }
+  .cdk-visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+  .mat-mdc-dialog-container { outline: 0; width: min(1100px, 88vw); }
+  .mat-mdc-dialog-surface { background: var(--bg-box); color: var(--text-primary); border-radius: 6px; overflow: hidden; box-shadow: 0 11px 15px -7px rgba(0,0,0,.2), 0 24px 38px 3px rgba(0,0,0,.14); display: flex; flex-direction: column; max-height: 88vh; }
+  .pl-dialog-header { display: flex; align-items: center; justify-content: space-between; background: #c2185b; color: #fff; padding: 14px 20px; }
+  .mat-mdc-dialog-title { margin: 0; font-size: 20px; font-weight: 500; }
+  .close-dialog { cursor: pointer; font-style: normal; font-size: 22px; line-height: 1; user-select: none; }
+  .mat-mdc-dialog-content { overflow: auto; padding: 0; }
+  .table-overflow-container { display: block; overflow-x: auto; }
+  .mat-mdc-table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  .mat-mdc-header-row { background: #2f3b45; color: #fff; }
+  .mat-mdc-header-cell { text-align: left; padding: 12px 10px; font-weight: 500; white-space: nowrap; position: sticky; top: 0; background: #2f3b45; }
+  .mat-mdc-cell { padding: 10px; border-top: 1px solid var(--border-box); white-space: nowrap; }
+  .pl-master-row .mat-mdc-cell { font-weight: 600; }
+  .pl-master-tag { display: block; font-size: 10px; color: #c2185b; font-weight: 500; }
+  .set-master-btn { background: #17a2b8; color: #fff; border: 0; border-radius: 3px; padding: 6px 10px; font-size: 12px; cursor: pointer; }
+  .pl-dialog-footer { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 20px; border-top: 1px solid var(--border-box); }
+  .pl-mode-chip { font-size: 11px; padding: 3px 8px; border-radius: 999px; background: var(--bg-box-hover, #eee); color: var(--text-secondary); }
+
+  /* Experimental workaround: Pendo nodes re-shown as popovers so they stack above the dialog.
+     :where() = zero specificity, so this only beats the browser's own popover styles, never Pendo's CSS. */
+  :where([data-pl-promoted]:popover-open) { inset: auto; margin: 0; padding: 0; border: 0; background: transparent; overflow: visible; width: auto; height: auto; color: inherit; }
+</style>
+</head>
+<body data-page="popover-lab">
+
+<div class="app" id="pl-app-root">
+
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark"></div>
+      <span class="brand-name">BillyCRM</span>
+    </div>
+    <a class="nav-item" data-page="dashboard" href="dashboard.html">Dashboard</a>
+    <a class="nav-item" data-page="contacts"  href="contacts.html">Contacts</a>
+    <a class="nav-item" data-page="tickets"   href="tickets.html">Tickets</a>
+    <a class="nav-item" data-page="settings"  href="settings.html">Settings</a>
+    <a class="nav-item" data-page="shadow-lab" href="shadow-lab.html">Shadow lab</a>
+    <a class="nav-item" data-page="guide-repro" href="guide-repro.html">Guide repro</a>
+    <a class="nav-item" data-page="spa-lab" href="spa-lab.html">SPA lab</a>
+    <a class="nav-item" data-page="backdrop-lab" href="backdrop-lab.html">Backdrop lab</a>
+    <a class="nav-item" data-page="validation-hold" href="validation-hold.html">Validation hold</a>
+    <a class="nav-item" data-page="iframe-lab" href="iframe-lab.html">Iframe lab</a>
+    <a class="nav-item active" data-page="popover-lab" href="popover-lab.html">Popover lab</a>
+  </aside>
+
+  <main class="content">
+
+    <div class="page-header">
+      <p class="page-title">Popover lab</p>
+      <div class="user-menu-container" id="user-menu-wrapper"></div>
+    </div>
+
+    <div class="pl-grid">
+      <div class="lab-panel">
+        <p class="lab-heading">Ticket 242039: Angular 21 CDK dialog in the top layer</p>
+        <div class="lab-row">
+          <label><input type="radio" name="pl-mode" value="popover" checked> Popover / top layer (Angular 21 default)</label>
+        </div>
+        <div class="lab-row">
+          <label><input type="radio" name="pl-mode" value="zindex"> Classic z-index 1000 (CDK <code>usePopover: false</code>)</label>
+        </div>
+        <div class="lab-row">
+          <label><input type="radio" name="pl-mode" value="dialog"> Native <code>&lt;dialog&gt;.showModal()</code> (tests &quot;Show over HTML dialog elements&quot;)</label>
+        </div>
+        <div class="lab-row" style="margin-top:6px">
+          <label><input type="checkbox" id="pl-opt-aria" checked> <code>aria-hidden</code> on app root</label>
+          <label><input type="checkbox" id="pl-opt-focus" checked> Focus trap</label>
+          <label><input type="checkbox" id="pl-opt-autoopen"> Auto-open on load</label>
+        </div>
+        <div class="lab-row">
+          <label><input type="checkbox" id="pl-opt-promote"> Workaround (popover mode only): re-show Pendo nodes as popovers above the dialog (experimental)</label>
+        </div>
+        <p class="lab-note">Settings are remembered in this browser, so they survive the reload when the Designer launches. Mode changes apply the next time the modal opens. Close with the X, Esc or a backdrop click. The URL never changes, as in the customer's app.</p>
+      </div>
+
+      <div class="lab-panel">
+        <p class="lab-heading">Live checks</p>
+        <div class="pl-diag" id="pl-diag"></div>
+        <p class="lab-note">Stable selectors for targeting: <code>app-candidate-duplicate-details #duplicate-list</code>, <code>.mat-mdc-dialog-title</code>, <code>.set-master-btn</code>, <code>.merge-selected-btn</code>. Avoid <code>#cdk-overlay-N</code> and <code>#mat-mdc-dialog-N</code>: N goes up every time the modal opens.</p>
+      </div>
+    </div>
+
+    <div class="pl-list" id="pl-duplicate-groups">
+      <div class="pl-list-row"><span>Group</span><span>Candidate</span><span>Duplicates</span><span></span></div>
+    </div>
+
+  </main>
+</div>
+
+<!-- Dialog body, cloned on every open (mirrors the customer's DOM from DevTools) -->
+<template id="pl-dialog-tpl">
+  <div class="cdk-overlay-pane mat-mdc-dialog-panel">
+    <div tabindex="0" class="cdk-visually-hidden cdk-focus-trap-anchor" aria-hidden="true"></div>
+    <mat-dialog-container tabindex="-1" class="mat-mdc-dialog-container mdc-dialog cdk-dialog-container mdc-dialog--open" role="dialog" aria-modal="false">
+      <div class="mat-mdc-dialog-inner-container mdc-dialog__container">
+        <div class="mat-mdc-dialog-surface mdc-dialog__surface">
+          <app-duplicates-dialog class="mat-mdc-dialog-component-host ng-star-inserted">
+            <section>
+              <header class="pl-dialog-header">
+                <h1 mat-dialog-title class="mat-mdc-dialog-title mdc-dialog__title has-icon">Candidate Merge</h1>
+                <i title="Close" class="material-icons close-dialog" role="button" tabindex="0">&times;</i>
+              </header>
+              <div mat-dialog-content class="mat-mdc-dialog-content mdc-dialog__content">
+                <app-candidate-duplicate-details class="ng-star-inserted" _nghost-ng-c1192579094>
+                  <div _ngcontent-ng-c1192579094 class="table-overflow-container">
+                    <table _ngcontent-ng-c1192579094 mat-table id="duplicate-list" class="mat-mdc-table mdc-data-table__table cdk-table table-striped" role="table">
+                      <thead role="rowgroup"><tr class="mat-mdc-header-row" role="row">
+                        <th class="mat-mdc-header-cell mat-column-checkbox"></th>
+                        <th class="mat-mdc-header-cell mat-column-master"></th>
+                        <th class="mat-mdc-header-cell mat-column-id">ID</th>
+                        <th class="mat-mdc-header-cell mat-column-name">Name</th>
+                        <th class="mat-mdc-header-cell mat-column-dateAdded">Date Added</th>
+                        <th class="mat-mdc-header-cell mat-column-email">Email</th>
+                        <th class="mat-mdc-header-cell mat-column-owner">Owner</th>
+                        <th class="mat-mdc-header-cell mat-column-dateLastModified">Date Last Modified</th>
+                      </tr></thead>
+                      <tbody role="rowgroup" class="pl-rows"></tbody>
+                    </table>
+                  </div>
+                </app-candidate-duplicate-details>
+              </div>
+              <div class="pl-dialog-footer">
+                <span class="pl-mode-chip"></span>
+                <div style="display:flex;gap:8px">
+                  <button type="button" class="secondary pl-cancel">Cancel</button>
+                  <button type="button" class="primary merge-selected-btn" id="duplicate-merge-btn">Merge selected</button>
+                </div>
+              </div>
+            </section>
+          </app-duplicates-dialog>
+        </div>
+      </div>
+    </mat-dialog-container>
+    <div tabindex="0" class="cdk-visually-hidden cdk-focus-trap-anchor" aria-hidden="true"></div>
+  </div>
+</template>
+
+<!-- SIGN-IN MODAL (same markup as the other pages, so pendo.identify still works here) -->
+<div class="modal-backdrop" id="signin-modal" hidden>
+  <form class="modal" id="signin-form">
+    <h3 class="modal-title">Sign in</h3>
+    <div class="form-field form-field-required">
+      <label for="si-visitor-id">Visitor ID</label>
+      <input id="si-visitor-id" name="visitorId" type="text" required autocomplete="off" />
+    </div>
+    <div class="form-field">
+      <label for="si-visitor-name">Visitor name <span class="optional">(optional)</span></label>
+      <input id="si-visitor-name" name="visitorName" type="text" autocomplete="off" />
+    </div>
+    <div class="form-field">
+      <label for="si-visitor-email">Visitor email <span class="optional">(optional)</span></label>
+      <input id="si-visitor-email" name="visitorEmail" type="email" autocomplete="off" />
+    </div>
+    <div class="form-field">
+      <label for="si-visitor-created">Visitor created at <span class="optional">(optional)</span></label>
+      <input id="si-visitor-created" name="visitorCreatedAt" type="datetime-local" />
+    </div>
+    <div class="form-field form-field-required">
+      <label for="si-account-id">Account ID</label>
+      <input id="si-account-id" name="accountId" type="text" required autocomplete="off" />
+    </div>
+    <div class="form-field">
+      <label for="si-account-name">Account name <span class="optional">(optional)</span></label>
+      <input id="si-account-name" name="accountName" type="text" autocomplete="off" />
+    </div>
+    <div class="modal-buttons">
+      <button type="button" class="secondary" id="cancel-signin">Cancel</button>
+      <button type="submit" class="primary">Sign in</button>
+    </div>
+  </form>
+</div>
+
+<!-- Angular puts the overlay container at the end of <body> -->
+<div class="cdk-overlay-container"></div>
+
+<script src="assets/app.js"></script>
+<script>
+(function () {
+  var STORE = 'billycrm-popover-lab';
+  var GROUPS = [
+    { id: 'G-101', name: 'Maya Rodriguez',  dupes: 4 },
+    { id: 'G-102', name: 'Jamal Thompson',  dupes: 2 },
+    { id: 'G-103', name: 'Priya Patel',     dupes: 3 },
+    { id: 'G-104', name: 'Hugo Bertrand',   dupes: 5 }
+  ];
+  var openCount = 0;
+  var current = null;
+  var observer = null;
+  var diagTimer = null;
+
+  function el(id) { return document.getElementById(id); }
+  function mode() { return document.querySelector('input[name="pl-mode"]:checked').value; }
+  function opt(id) { return el(id).checked; }
+  var MODE_LABEL = { popover: 'popover / top layer', zindex: 'z-index 1000', dialog: 'native <dialog> modal' };
+
+  // ---------- settings (per-browser convenience only) ----------
+  function saveSettings() {
+    try {
+      localStorage.setItem(STORE, JSON.stringify({
+        mode: mode(), aria: opt('pl-opt-aria'), focus: opt('pl-opt-focus'),
+        autoopen: opt('pl-opt-autoopen'), promote: opt('pl-opt-promote')
+      }));
+    } catch (e) {}
+  }
+  function loadSettings() {
+    var s = null;
+    try { s = JSON.parse(localStorage.getItem(STORE) || 'null'); } catch (e) {}
+    if (!s) return;
+    var r = document.querySelector('input[name="pl-mode"][value="' + s.mode + '"]');
+    if (r) r.checked = true;
+    el('pl-opt-aria').checked = !!s.aria;
+    el('pl-opt-focus').checked = !!s.focus;
+    el('pl-opt-autoopen').checked = !!s.autoopen;
+    el('pl-opt-promote').checked = !!s.promote;
+  }
+
+  // ---------- page list ----------
+  var list = el('pl-duplicate-groups');
+  GROUPS.forEach(function (g) {
+    var row = document.createElement('div');
+    row.className = 'pl-list-row';
+    row.innerHTML = '<span>' + g.id + '</span><span>' + escapeHtml(g.name) + '</span><span>' + g.dupes +
+      ' records</span><button type="button" class="secondary merge-btn" data-group="' + g.id + '">MERGE</button>';
+    list.appendChild(row);
+  });
+  list.addEventListener('click', function (e) {
+    var b = e.target.closest('.merge-btn');
+    if (!b) return;
+    var g = GROUPS.filter(function (x) { return x.id === b.dataset.group; })[0];
+    open(g);
+  });
+
+  function rowsFor(g) {
+    var html = '';
+    var emails = ['', '+2311', '+1009', '+v1607', '+p0707', '+sf0708'];
+    for (var i = 0; i <= g.dupes; i++) {
+      var master = i === 0;
+      var id = 14829 - i * 7;
+      var slug = g.name.toLowerCase().replace(/\s+/g, '.');
+      html += '<tr class="mat-mdc-row' + (master ? ' pl-master-row' : '') + '" role="row">' +
+        '<td class="mat-mdc-cell mat-column-checkbox">' + (master ? '' : '<input type="checkbox" aria-label="Select ' + id + '">') + '</td>' +
+        '<td class="mat-mdc-cell mat-column-master">' + (master ? '' : '<button type="button" class="set-master-btn">Set Master</button>') + '</td>' +
+        '<td class="mat-mdc-cell mat-column-id">' + id + '</td>' +
+        '<td class="mat-mdc-cell mat-column-name">' + (master ? '<span class="pl-master-tag">Master Entry</span>' : '') + escapeHtml(g.name) + '</td>' +
+        '<td class="mat-mdc-cell mat-column-dateAdded">' + (24 - i * 3) + ' November 2026</td>' +
+        '<td class="mat-mdc-cell mat-column-email">' + slug + (i < emails.length ? emails[i] : '+' + i) + '@example.com</td>' +
+        '<td class="mat-mdc-cell mat-column-owner">Billy Grey</td>' +
+        '<td class="mat-mdc-cell mat-column-dateLastModified">27 November 2026</td></tr>';
+    }
+    return html;
+  }
+
+  // ---------- open / close ----------
+  function open(g) {
+    if (current) close();
+    var n = openCount++;
+    var m = mode();
+    var container = document.querySelector('.cdk-overlay-container');
+
+    var host;
+    if (m === 'dialog') {
+      host = document.createElement('dialog');
+      host.className = 'pl-native-dialog cdk-global-overlay-wrapper';
+    } else {
+      host = document.createElement('div');
+      host.className = 'cdk-global-overlay-wrapper';
+      if (m === 'popover') {
+        host.setAttribute('popover', 'manual');
+        host.className = 'cdk-overlay-popover cdk-global-overlay-wrapper';
+      }
+      var backdrop = document.createElement('div');
+      backdrop.className = 'cdk-overlay-backdrop cdk-overlay-dark-backdrop cdk-overlay-backdrop-showing';
+      backdrop.addEventListener('click', close);
+      host.appendChild(backdrop);
+    }
+    host.setAttribute('dir', 'ltr');
+
+    var frag = el('pl-dialog-tpl').content.cloneNode(true);
+    frag.querySelector('.cdk-overlay-pane').id = 'cdk-overlay-' + n;
+    var dc = frag.querySelector('mat-dialog-container');
+    dc.id = 'mat-mdc-dialog-' + n;
+    dc.setAttribute('aria-labelledby', 'mat-mdc-dialog-title-' + n);
+    frag.querySelector('.mat-mdc-dialog-title').id = 'mat-mdc-dialog-title-' + n;
+    frag.querySelector('.pl-rows').innerHTML = rowsFor(g);
+    frag.querySelector('.pl-mode-chip').textContent = 'Mode: ' + MODE_LABEL[m];
+    host.appendChild(frag);
+    container.appendChild(host);
+
+    host.querySelector('.close-dialog').addEventListener('click', close);
+    host.querySelector('.pl-cancel').addEventListener('click', close);
+    host.querySelector('.merge-selected-btn').addEventListener('click', function () { showToast('Merged (not really)'); close(); });
+    host.querySelectorAll('.set-master-btn').forEach(function (b) {
+      b.addEventListener('click', function () { showToast('Master set (not really)'); });
+    });
+
+    if (m === 'popover') host.showPopover();
+    if (m === 'dialog') {
+      host.addEventListener('close', function () { if (current && current.host === host) cleanup(); });
+      host.addEventListener('click', function (e) { if (e.target === host) close(); });
+      host.showModal();
+    }
+
+    document.documentElement.classList.add('cdk-global-scrollblock');
+    if (opt('pl-opt-aria')) el('pl-app-root').setAttribute('aria-hidden', 'true');
+
+    current = { host: host, mode: m, dc: dc };
+    dc.focus();
+    if (opt('pl-opt-promote')) startPromote();
+    console.log('[popover-lab] opened in mode:', m, '| pane id: cdk-overlay-' + n);
+    renderDiag();
+    clearInterval(diagTimer);
+    diagTimer = setInterval(renderDiag, 1000);
+  }
+
+  function close() {
+    if (!current) return;
+    var host = current.host;
+    if (current.mode === 'popover') { try { host.hidePopover(); } catch (e) {} }
+    if (current.mode === 'dialog' && host.open) { host.close(); return; } // 'close' event runs cleanup
+    cleanup();
+  }
+
+  function cleanup() {
+    if (!current) return;
+    current.host.remove();
+    document.documentElement.classList.remove('cdk-global-scrollblock');
+    el('pl-app-root').removeAttribute('aria-hidden');
+    stopPromote();
+    current = null;
+    clearInterval(diagTimer);
+    renderDiag();
+  }
+
+  // Esc closes, like MatDialog
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && current && current.mode !== 'dialog') close();
+  });
+
+  // Focus trap: anything focused outside the dialog gets pulled back in (MatDialog's focus-trap behaviour)
+  document.addEventListener('focusin', function (e) {
+    if (!current || !opt('pl-opt-focus')) return;
+    if (current.host.contains(e.target)) return;
+    if (e.target.closest && e.target.closest('[data-pl-promoted]')) return; // let promoted Pendo UI keep focus
+    current.dc.focus();
+  }, true);
+
+  // ---------- experimental workaround: promote Pendo nodes into the top layer ----------
+  function pendoNodes() {
+    return Array.prototype.filter.call(document.body.children, function (n) {
+      if (/^(SCRIPT|STYLE|LINK|META|TEMPLATE)$/.test(n.tagName)) return false;
+      if (n.classList.contains('cdk-overlay-container')) return false;
+      var id = n.id || '', cls = typeof n.className === 'string' ? n.className : '';
+      return id.indexOf('pendo') !== -1 || cls.indexOf('pendo') !== -1;
+    });
+  }
+  function promoteAll() {
+    if (!current || current.mode !== 'popover') return;
+    pendoNodes().forEach(function (n) {
+      if (!n.hasAttribute('popover')) { n.setAttribute('popover', 'manual'); n.setAttribute('data-pl-promoted', ''); }
+      if (!n.hasAttribute('data-pl-promoted')) return;
+      try { if (!n.matches(':popover-open')) n.showPopover(); } catch (e) {}
+    });
+  }
+  function startPromote() {
+    promoteAll();
+    observer = new MutationObserver(promoteAll);
+    observer.observe(document.body, { childList: true });
+  }
+  function stopPromote() {
+    if (observer) { observer.disconnect(); observer = null; }
+    document.querySelectorAll('[data-pl-promoted]').forEach(function (n) {
+      try { n.hidePopover(); } catch (e) {}
+      n.removeAttribute('popover');
+      n.removeAttribute('data-pl-promoted');
+    });
+  }
+
+  // ---------- diagnostics ----------
+  function yn(v) { return v ? '<span class="ok">true</span>' : '<span class="bad">false</span>'; }
+  function renderDiag() {
+    var pop = document.querySelector('.cdk-overlay-popover');
+    var popOpen = !!(pop && pop.matches(':popover-open'));
+    var modalCount = document.querySelectorAll('dialog:modal').length;
+    var pendoReady = !!(window.pendo && typeof pendo.isReady === 'function' && pendo.isReady());
+    var guideEl = document.querySelector('#pendo-base, [id^="pendo-g-"], ._pendo-step-container');
+    var guideZ = guideEl ? getComputedStyle(guideEl).zIndex : '-';
+    el('pl-diag').innerHTML =
+      'Modal open: ' + yn(!!current) + (current ? ' (' + MODE_LABEL[current.mode].replace('<', '&lt;').replace('>', '&gt;') + ')' : '') + '<br>' +
+      '<code>.cdk-overlay-popover:popover-open</code>: ' + yn(popOpen) + '<br>' +
+      '<code>dialog:modal</code> count: ' + modalCount + '<br>' +
+      'Pendo ready: ' + yn(pendoReady) + '<br>' +
+      'Pendo guide element on page: ' + yn(!!guideEl) + ' (z-index ' + guideZ + ')<br>' +
+      'Pendo nodes promoted: ' + document.querySelectorAll('[data-pl-promoted]').length;
+  }
+
+  // ---------- wire up ----------
+  loadSettings();
+  document.querySelectorAll('input[name="pl-mode"], #pl-opt-aria, #pl-opt-focus, #pl-opt-autoopen, #pl-opt-promote')
+    .forEach(function (i) { i.addEventListener('change', saveSettings); });
+  el('pl-opt-promote').addEventListener('change', function () {
+    if (!current) return;
+    if (opt('pl-opt-promote')) startPromote(); else stopPromote();
+  });
+  renderDiag();
+  if (opt('pl-opt-autoopen')) setTimeout(function () { open(GROUPS[0]); }, 800);
+})();
+</script>
+
+<div class="toast-container" id="toast-container"></div>
+
+</body>
+</html>
